@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-8">
+      <h2 class="mb-4">Register</h2>
+
+      <div class="alert alert-info mb-4">
+        <h5 class="alert-heading"><i class="bi bi-info-circle"></i> Choose Your User Type</h5>
+        <hr>
+        <div class="row">
+          <div class="col-md-4 mb-3">
+            <h6><i class="bi bi-hand-thumbs-up text-primary"></i> <strong>Patron</strong></h6>
+            <ul class="small mb-0">
+              <li>Browse campaigns</li>
+              <li>Make donations</li>
+              <li>Participate in chat discussions</li>
+              <li>Post comments on campaigns</li>
+            </ul>
+          </div>
+          <div class="col-md-4 mb-3">
+            <h6><i class="bi bi-megaphone text-success"></i> <strong>Seeker</strong></h6>
+            <ul class="small mb-0">
+              <li>Create fundraising campaigns</li>
+              <li>Edit your campaigns</li>
+              <li>Participate in chat discussions</li>
+              <li>Post comments on campaigns</li>
+              <li>View donations (pending admin approval)</li>
+            </ul>
+          </div>
+          <div class="col-md-4 mb-3">
+            <h6><i class="bi bi-shield-check text-warning"></i> <strong>Admin</strong></h6>
+            <ul class="small mb-0">
+              <li>Approve or reject campaigns</li>
+              <li>Accept or reject donations</li>
+              <li>Manage campaign status</li>
+              <li>Monitor all activities</li>
+              <li>Access admin dashboard</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">Register</button>
+            <a href="{% url 'login' %}" class="btn btn-link">Already have an account? Log in</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

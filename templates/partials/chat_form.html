@@ -1,0 +1,11 @@
+<form
+  hx-post="{% url 'send_chat_message' pk=campaign.pk %}"
+  hx-target="#chat-messages"
+  hx-swap="beforeend"
+  hx-on::after-request="this.reset(); setTimeout(function() { var c = document.getElementById('chat-container'); c.scrollTop = c.scrollHeight; }, 100);">
+  {% csrf_token %}
+  <div class="input-group">
+    {{ chat_form.message }}
+    <button type="submit" class="btn btn-primary">Send</button>
+  </div>
+</form>

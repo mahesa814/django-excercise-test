@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>Admin Dashboard</h1>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <h2>Pending Campaigns</h2>
+  <table class="table sortable">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Seeker</th>
+        <th>Goal</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for campaign in pending_campaigns %}
+        <tr>
+          <td>{{ campaign.title }}</td>
+          <td>{{ campaign.seeker.username }}</td>
+          <td>${{ campaign.funding_goal }}</td>
+          <td>
+            <a href="{% url 'approve_campaign' pk=campaign.pk %}" class="btn btn-success btn-sm">Approve</a>
+            <a href="{% url 'reject_campaign' pk=campaign.pk %}" class="btn btn-danger btn-sm">Reject</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="mt-5">All Campaigns</h2>
+  <table class="table table-striped sortable">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Seeker</th>
+        <th>Goal</th>
+        <th>Raised</th>
+        <th>Status</th>
+        <th>Created</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for campaign in all_campaigns %}
+        <tr>
+          <td>
+            <a href="{% url 'campaign_detail' pk=campaign.pk %}">{{ campaign.title }}</a>
+          </td>
+          <td>{{ campaign.seeker.username }}</td>
+          <td>${{ campaign.funding_goal }}</td>
+          <td>${{ campaign.amount_raised }}</td>
+          <td>
+            {% if campaign.status == 'active' %}
+              <span class="badge bg-success">Active</span>
+            {% elif campaign.status == 'pending' %}
+              <span class="badge bg-warning text-dark">Pending</span>
+            {% elif campaign.status == 'completed' %}
+              <span class="badge bg-info">Completed</span>
+            {% elif campaign.status == 'rejected' %}
+              <span class="badge bg-danger">Rejected</span>
+            {% endif %}
+          </td>
+          <td>{{ campaign.created_at|date:"M d, Y" }}</td>
+          <td>
+            <form method="post" action="{% url 'change_campaign_status' pk=campaign.pk %}" class="d-inline">
+              {% csrf_token %}
+              <select name="status" class="form-select form-select-sm d-inline-block" style="width: auto;" onchange="this.form.submit()">
+                <option value="">Change Status...</option>
+                <option value="pending" {% if campaign.status == 'pending' %}disabled{% endif %}>Pending</option>
+                <option value="active" {% if campaign.status == 'active' %}disabled{% endif %}>Active</option>
+                <option value="completed" {% if campaign.status == 'completed' %}disabled{% endif %}>Completed</option>
+                <option value="rejected" {% if campaign.status == 'rejected' %}disabled{% endif %}>Rejected</option>
+              </select>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="mt-5">Pending Donations</h2>
+  <table class="table sortable">
+    <thead>
+      <tr>
+        <th>Campaign</th>
+        <th>Donor</th>
+        <th>Amount</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for donation in pending_donations %}
+        <tr>
+          <td>{{ donation.campaign.title }}</td>
+          <td>{{ donation.donor.username }}</td>
+          <td>${{ donation.amount }}</td>
+          <td>
+            <a href="{% url 'confirm_donation' pk=donation.pk %}" class="btn btn-success btn-sm">Confirm</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sortable/0.8.0/js/sortable.min.js" integrity="sha512-fTNBv+v4Mh/G8e1Fk2zSo9B0+2/MWv/x/h/9dH/K/vG5G/T/6pI/g5G/x/h/9d" crossorigin="anonymous"></script>
+{% endblock %}

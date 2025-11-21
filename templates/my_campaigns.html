@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>My Campaigns</h1>
+
+  <div class="mb-3">
+    <a href="{% url 'campaign_create' %}" class="btn btn-primary">Create New Campaign</a>
+  </div>
+
+  {% if campaigns %}
+    <div class="table-responsive">
+      <table class="table table-striped">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Goal</th>
+            <th>Raised</th>
+            <th>Progress</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for campaign in campaigns %}
+            <tr>
+              <td>
+                <a href="{% url 'campaign_detail' pk=campaign.pk %}">{{ campaign.title }}</a>
+              </td>
+              <td>${{ campaign.funding_goal }}</td>
+              <td>${{ campaign.amount_raised }}</td>
+              <td>
+                <div class="progress" style="width: 150px; height: 20px;">
+                  <div class="progress-bar" role="progressbar"
+                       style="width: {% widthratio campaign.amount_raised campaign.funding_goal 100 %}%"
+                       aria-valuenow="{{ campaign.amount_raised }}"
+                       aria-valuemin="0"
+                       aria-valuemax="{{ campaign.funding_goal }}">
+                    {% widthratio campaign.amount_raised campaign.funding_goal 100 %}%
+                  </div>
+                </div>
+              </td>
+              <td>
+                {% if campaign.status == 'active' %}
+                  <span class="badge bg-success">Active</span>
+                {% elif campaign.status == 'pending' %}
+                  <span class="badge bg-warning text-dark">Pending</span>
+                {% elif campaign.status == 'completed' %}
+                  <span class="badge bg-info">Completed</span>
+                {% elif campaign.status == 'rejected' %}
+                  <span class="badge bg-danger">Rejected</span>
+                {% endif %}
+              </td>
+              <td>{{ campaign.created_at|date:"M d, Y" }}</td>
+              <td>
+                <a href="{% url 'campaign_detail' pk=campaign.pk %}" class="btn btn-sm btn-primary">View</a>
+                <a href="{% url 'campaign_edit' pk=campaign.pk %}" class="btn btn-sm btn-warning">Edit</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-3">
+      <h4>Summary</h4>
+      <p><strong>Total Campaigns:</strong> {{ campaigns|length }}</p>
+      <p>
+        <strong>By Status:</strong>
+        <span class="badge bg-success">Active: {{ status_counts.active }}</span>
+        <span class="badge bg-warning text-dark">Pending: {{ status_counts.pending }}</span>
+        <span class="badge bg-info">Completed: {{ status_counts.completed }}</span>
+        <span class="badge bg-danger">Rejected: {{ status_counts.rejected }}</span>
+      </p>
+    </div>
+  {% else %}
+    <div class="alert alert-info">
+      <p>You haven't created any campaigns yet.</p>
+      <a href="{% url 'campaign_create' %}" class="btn btn-primary">Create Your First Campaign</a>
+    </div>
+  {% endif %}
+{% endblock %}

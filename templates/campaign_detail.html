@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <h1>{{ campaign.title }}</h1>
+  <p>{{ campaign.description }}</p>
+
+  <div class="progress" style="height: 25px;">
+    <div class="progress-bar" role="progressbar" style="width: {% widthratio campaign.amount_raised campaign.funding_goal 100 %}%" aria-valuenow="{{ campaign.amount_raised }}" aria-valuemin="0" aria-valuemax="{{ campaign.funding_goal }}">
+      ${{ campaign.amount_raised }}
+    </div>
+  </div>
+  <p class="mt-2"><strong>Goal:</strong> ${{ campaign.funding_goal }}</p>
+  <p><strong>Status:</strong> {{ campaign.get_status_display }}</p>
+  <p><strong>Seeker:</strong> {{ campaign.seeker.username }}</p>
+
+  <div class="mb-3">
+    <a href="{% url 'campaign_chat' pk=campaign.pk %}" class="btn btn-info">
+      <i class="bi bi-chat-dots"></i> Join Live Chat
+    </a>
+    {% if user == campaign.seeker %}
+    <a href="{% url 'campaign_edit' pk=campaign.pk %}" class="btn btn-warning">
+      <i class="bi bi-pencil"></i> Edit Campaign
+    </a>
+    {% endif %}
+  </div>
+
+  {% if user.is_authenticated and user.user_type == 'patron' %}
+  <hr>
+  <h3>Make a Donation</h3>
+  <form method="post" action="{% url 'campaign_detail' pk=campaign.pk %}">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" name="donation_submit" class="btn btn-success">Donate</button>
+  </form>
+  {% endif %}
+
+  <hr>
+  <h3>Comments</h3>
+
+  {% if user.is_authenticated and user.user_type in 'patron,seeker' %}
+  <div class="mb-4">
+    <h5>Add a Comment</h5>
+    {% include 'partials/comment_form.html' %}
+  </div>
+  {% endif %}
+
+  <div id="comments-list" class="comments-section">
+    {% if comments %}
+      {% for comment in comments %}
+        {% include 'partials/comment_item.html' %}
+      {% endfor %}
+    {% else %}
+      <p class="text-muted">No comments yet. Be the first to comment!</p>
+    {% endif %}
+  </div>
+{% endblock %}

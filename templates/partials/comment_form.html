@@ -1,0 +1,9 @@
+<form 
+  hx-post="{% url 'post_comment' pk=campaign.pk %}"
+  hx-target="#comments-list"
+  hx-swap="afterbegin"
+  hx-on::after-request="this.reset()">
+  {% csrf_token %}
+  {{ comment_form.as_p }}
+  <button type="submit" class="btn btn-primary">Post Comment</button>
+</form>

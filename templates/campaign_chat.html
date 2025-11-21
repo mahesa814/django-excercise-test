@@ -1,0 +1,293 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="row">
+    <div class="col-md-8">
+      <h2>Live Chat - {{ campaign.title }}</h2>
+      <p class="text-muted">
+        <a href="{% url 'campaign_detail' pk=campaign.pk %}">← Back to Campaign</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>
+            Discussion
+            {% if not can_send_messages %}
+            <span class="badge bg-secondary ms-2">Read-only</span>
+            {% endif %}
+          </span>
+          <span class="badge bg-primary" id="message-count">{{ chat_messages|length }} messages</span>
+        </div>
+        <div class="card-body" style="height: 500px; overflow-y: auto;"
+             id="chat-container">
+          <div id="chat-messages">
+            {% include 'partials/chat_messages.html' %}
+          </div>
+        </div>
+        <div class="card-footer">
+          {% if can_send_messages %}
+          {% if user.user_type == 'admin' %}
+          <div class="alert alert-warning alert-sm mb-2">
+            <strong>Admin Commands:</strong>
+            <code>/accept &lt;donation_id&gt;</code> or <code>/reject &lt;donation_id&gt;</code>
+          </div>
+          {% endif %}
+          <form id="chat-form">
+            {% csrf_token %}
+            <div class="input-group">
+              <input type="text"
+                     class="form-control"
+                     id="message-input"
+                     name="message"
+                     placeholder="{% if user.user_type == 'admin' %}Type a message or command...{% else %}Type your message...{% endif %}"
+                     required>
+              <button type="submit" class="btn btn-primary">Send</button>
+            </div>
+          </form>
+          {% else %}
+          <div class="alert alert-info mb-0">
+            <i class="bi bi-info-circle"></i>
+            {% if user.is_authenticated %}
+              Only patrons and seekers can send messages in the chat.
+            {% else %}
+              <a href="{% url 'login' %}?next={{ request.path }}">Log in</a> as a patron or seeker to participate in the chat.
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-header">
+          Campaign Info
+        </div>
+        <div class="card-body">
+          <h5>{{ campaign.title }}</h5>
+          <p class="small text-muted">{{ campaign.description|truncatewords:30 }}</p>
+          <hr>
+          <p><strong>Goal:</strong> ${{ campaign.funding_goal }}</p>
+          <p><strong>Raised:</strong> ${{ campaign.amount_raised }}</p>
+          <p><strong>Status:</strong> {{ campaign.get_status_display }}</p>
+          <a href="{% url 'campaign_detail' pk=campaign.pk %}" class="btn btn-sm btn-primary w-100">View Full Campaign</a>
+        </div>
+      </div>
+
+      {% if request.user.user_type == 'admin' and pending_donations %}
+      <div class="card mt-3">
+        <div class="card-header bg-warning text-dark">
+          <i class="bi bi-exclamation-triangle"></i> Pending Donations
+        </div>
+        <div class="card-body">
+          <div class="list-group list-group-flush">
+            {% for donation in pending_donations %}
+            <div class="list-group-item px-0">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <strong>ID: {{ donation.id }}</strong><br>
+                  <small>{{ donation.donor.username }}</small><br>
+                  <span class="badge bg-success">${{ donation.amount }}</span>
+                </div>
+                <div class="btn-group-vertical btn-group-sm">
+                  <button class="btn btn-success btn-sm" onclick="acceptDonation({{ donation.id }})">
+                    <i class="bi bi-check"></i>
+                  </button>
+                  <button class="btn btn-danger btn-sm" onclick="rejectDonation({{ donation.id }})">
+                    <i class="bi bi-x"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          <small class="text-muted mt-2 d-block">Click buttons or use commands: <code>/accept ID</code> or <code>/reject ID</code></small>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if request.user.user_type == 'patron' %}
+      <div class="card mt-3">
+        <div class="card-header bg-success text-white">
+          <i class="bi bi-cash-coin"></i> Quick Donation
+        </div>
+        <div class="card-body">
+          <form id="donation-form">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label for="donation-amount" class="form-label">Amount ($)</label>
+              <input type="number"
+                     class="form-control"
+                     id="donation-amount"
+                     name="amount"
+                     min="1"
+                     step="0.01"
+                     placeholder="Enter amount"
+                     required>
+            </div>
+            <button type="submit" class="btn btn-success w-100">
+              <i class="bi bi-heart-fill"></i> Donate Now
+            </button>
+          </form>
+          <div id="donation-feedback" class="mt-2"></div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const campaignId = {{ campaign.pk }};
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${protocol}//${window.location.host}/ws/chat/${campaignId}/`;
+
+  const chatSocket = new WebSocket(wsUrl);
+  const chatMessages = document.getElementById('chat-messages');
+  const chatContainer = document.getElementById('chat-container');
+  const chatForm = document.getElementById('chat-form');
+  const messageInput = document.getElementById('message-input');
+  const messageCount = document.getElementById('message-count');
+
+  chatSocket.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+
+    // Create new message element
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'mb-3';
+
+    if (data.user_type === 'admin') {
+      // Admin notification (green alert)
+      messageDiv.innerHTML = `
+        <div class="alert alert-success mb-2">
+          <strong>System Notification:</strong> ${data.message}
+          <div class="text-muted small mt-1">${data.timestamp}</div>
+        </div>
+      `;
+    } else {
+      // Regular user message (chat bubble)
+      messageDiv.innerHTML = `
+        <div class="d-flex align-items-start">
+          <div class="flex-grow-1">
+            <div class="d-flex align-items-baseline">
+              <strong class="me-2">${data.username}</strong>
+              <small class="text-muted">${data.timestamp}</small>
+            </div>
+            <div class="bg-light rounded p-2 mt-1">
+              ${data.message}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    chatMessages.appendChild(messageDiv);
+
+    // Update message count
+    const currentCount = parseInt(messageCount.textContent);
+    messageCount.textContent = `${currentCount + 1} messages`;
+
+    // Auto-scroll to bottom
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+  };
+
+  chatSocket.onclose = function(e) {
+    console.error('Chat socket closed unexpectedly');
+  };
+
+  // Handle chat form submission (only if form exists)
+  if (chatForm) {
+    chatForm.onsubmit = function(e) {
+      e.preventDefault();
+      const message = messageInput.value.trim();
+
+      if (message) {
+        chatSocket.send(JSON.stringify({
+          'message': message
+        }));
+        messageInput.value = '';
+      }
+    };
+  }
+
+  // Initial scroll to bottom
+  window.addEventListener('load', function() {
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+  });
+
+  // Handle donation form submission
+  const donationForm = document.getElementById('donation-form');
+  if (donationForm) {
+    donationForm.onsubmit = function(e) {
+      e.preventDefault();
+      const amount = document.getElementById('donation-amount').value;
+      const feedbackDiv = document.getElementById('donation-feedback');
+
+      fetch(`/campaigns/${campaignId}/donate/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify({ amount: amount })
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          feedbackDiv.innerHTML = `
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+              <i class="bi bi-check-circle"></i> ${data.message}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          `;
+          donationForm.reset();
+
+          // Post donation notification to chat
+          chatSocket.send(JSON.stringify({
+            'message': `💝 ${data.donor_name} just pledged $${amount}! (Pending admin approval)`
+          }));
+        } else {
+          feedbackDiv.innerHTML = `
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+              <i class="bi bi-exclamation-circle"></i> ${data.message}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          `;
+        }
+      })
+      .catch(error => {
+        feedbackDiv.innerHTML = `
+          <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-circle"></i> An error occurred. Please try again.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        `;
+      });
+    };
+  }
+
+  // Admin functions for accepting/rejecting donations
+  function acceptDonation(donationId) {
+    if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+      chatSocket.send(JSON.stringify({
+        'message': `/accept ${donationId}`
+      }));
+    }
+  }
+
+  function rejectDonation(donationId) {
+    if (confirm(`Are you sure you want to reject donation #${donationId}?`)) {
+      if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+        chatSocket.send(JSON.stringify({
+          'message': `/reject ${donationId}`
+        }));
+      }
+    }
+  }
+</script>
+{% endblock %}

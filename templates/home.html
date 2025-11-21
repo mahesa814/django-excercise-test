@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="p-5 mb-4 bg-light rounded-3">
+    <div class="container-fluid py-5">
+        <h1 class="display-5 fw-bold">Welcome to Crowdfund</h1>
+        <p class="col-md-8 fs-4">The platform to help students and others in need. You can be a seeker, a patron, or an admin.</p>
+        {% if not user.is_authenticated %}
+        <a href="{% url 'register' %}" class="btn btn-primary btn-lg">Get Started</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    {% for campaign in campaigns %}
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">{{ campaign.title }}</h5>
+                <p class="card-text">{{ campaign.description|truncatewords:20 }}</p>
+                <div class="progress">
+                    <div class="progress-bar" role="progressbar" style="width: {% widthratio campaign.amount_raised campaign.funding_goal 100 %}%" aria-valuenow="{{ campaign.amount_raised }}" aria-valuemin="0" aria-valuemax="{{ campaign.funding_goal }}"></div>
+                </div>
+                <p class="card-text"><small class="text-muted">Raised ${{ campaign.amount_raised }} of ${{ campaign.funding_goal }}</small></p>
+                <a href="{% url 'campaign_detail' pk=campaign.pk %}" class="btn btn-primary">View Details</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p>No active campaigns at the moment.</p>
+    {% endfor %}
+</div>
+{% endblock %}
+

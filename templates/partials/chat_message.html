@@ -1,0 +1,21 @@
+{% if message.user.user_type == 'admin' %}
+  {# System notification from admin #}
+  <div class="alert alert-success mb-3 text-center" role="alert">
+    <strong>{{ message.user.username }}</strong> {{ message.message }}
+    <div class="text-muted small mt-1">{{ message.created_at|date:"H:i" }}</div>
+  </div>
+{% else %}
+  {# Regular user message #}
+  <div class="d-flex align-items-start mb-3 {% if message.user == user %}flex-row-reverse{% endif %}">
+    <div class="{% if message.user == user %}ms-2{% else %}me-2{% endif %}">
+      <div class="fw-bold small">
+        {{ message.user.username }}
+        <span class="badge bg-secondary">{{ message.user.get_user_type_display }}</span>
+      </div>
+      <div class="{% if message.user == user %}bg-primary text-white{% else %}bg-light{% endif %} p-2 rounded" style="max-width: 300px;">
+        {{ message.message }}
+      </div>
+      <div class="text-muted small">{{ message.created_at|date:"H:i" }}</div>
+    </div>
+  </div>
+{% endif %}
